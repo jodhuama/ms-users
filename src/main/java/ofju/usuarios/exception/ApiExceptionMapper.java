@@ -1,0 +1,15 @@
+package ofju.usuarios.exception;
+
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.ext.ExceptionMapper;
+import jakarta.ws.rs.ext.Provider;
+
+@Provider
+public class ApiExceptionMapper implements ExceptionMapper<ApiException> {
+
+    @Override
+    public Response toResponse(ApiException e) {
+        return Response.status(e.status()).type(MediaType.TEXT_PLAIN).entity(e.getMessage()).build();
+    }
+}
