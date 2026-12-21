@@ -51,6 +51,8 @@ public class UserAbsenceServiceImpl implements UserAbsenceService {
     @Transactional
     public AbsenceView controlUserAbsence(String userId, Integer absenceId, AbsenceControlInput input) {
         find(userId);
+        System.out.println(absenceId.longValue());
+        System.out.println(userId);
         UserAbsence a = absences.findByIdOptional(absenceId.longValue())
                 .filter(x -> userId.equals(x.userId))
                 .orElseThrow(() -> ApiException.notFound("No existe la ausencia."));
