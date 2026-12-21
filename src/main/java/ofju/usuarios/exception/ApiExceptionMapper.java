@@ -10,6 +10,6 @@ public class ApiExceptionMapper implements ExceptionMapper<ApiException> {
 
     @Override
     public Response toResponse(ApiException e) {
-        return Response.status(e.status()).type(MediaType.TEXT_PLAIN).entity(e.getMessage()).build();
+        return Response.status(e.status()).type(MediaType.APPLICATION_JSON).entity(e.toBody()).build();
     }
 }

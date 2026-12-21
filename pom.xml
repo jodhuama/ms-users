@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
@@ -16,6 +16,7 @@
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.version>4.0.2</quarkus.platform.version>
         <skipITs>true</skipITs>
+        <mapstruct.version>1.6.3</mapstruct.version>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
     </properties>
 
@@ -79,6 +80,16 @@
             <version>1.15.4</version>
         </dependency>
         <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct</artifactId>
+            <version>${mapstruct.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct-processor</artifactId>
+            <version>${mapstruct.version}</version>
+            <scope>provided</scope>
+        </dependency>        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-junit</artifactId>
             <scope>test</scope>
@@ -140,7 +151,42 @@
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
-        </plugins>
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <version>7.28.0</version>
+                <executions>
+                    <execution>
+                        <id>users-bs</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/src/main/resources/META-INF/openapi.yaml</inputSpec>
+                            <generatorName>jaxrs-spec</generatorName>
+                            <apiPackage>ofju.usuarios.api</apiPackage>
+                            <modelPackage>ofju.usuarios.api.model</modelPackage>
+                            <generateSupportingFiles>false</generateSupportingFiles>
+                            <generateApiTests>false</generateApiTests>
+                            <generateModelTests>false</generateModelTests>
+                            <generateApiDocumentation>false</generateApiDocumentation>
+                            <generateModelDocumentation>false</generateModelDocumentation>
+                            <schemaMappings>Absence=ofju.usuarios.dto.UserDtos.Absence,RegisterUserInput=ofju.usuarios.dto.UserDtos.RegisterUserInput,UpdateUserInput=ofju.usuarios.dto.UserDtos.UpdateUserInput,UserView=ofju.usuarios.dto.UserDtos.UserView,CurrentUserView=ofju.usuarios.dto.UserDtos.CurrentUserView,UserPage=ofju.usuarios.dto.UserDtos.UserPage,Pagination=ofju.usuarios.dto.UserDtos.Pagination,ApiException=ofju.usuarios.dto.ErrorDtos.ApiException,ExceptionDetail=ofju.usuarios.dto.ErrorDtos.ExceptionDetail,RegisterAbsenceInput=ofju.usuarios.dto.UserDtos.RegisterAbsenceInput,AbsenceView=ofju.usuarios.dto.UserDtos.AbsenceView,AbsenceControlInput=ofju.usuarios.dto.UserDtos.AbsenceControlInput,Role=java.lang.String</schemaMappings>
+                            <configOptions>
+                                <interfaceOnly>true</interfaceOnly>
+                                <useTags>true</useTags>
+                                <returnResponse>true</returnResponse>
+                                <useJakartaEe>true</useJakartaEe>
+                                <useSwaggerAnnotations>false</useSwaggerAnnotations>
+                                <useBeanValidation>false</useBeanValidation>
+                                <openApiNullable>false</openApiNullable>
+                                <dateLibrary>java8</dateLibrary>
+                                <sourceFolder>src/gen/java</sourceFolder>
+                            </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>        </plugins>
     </build>
 </project>
 

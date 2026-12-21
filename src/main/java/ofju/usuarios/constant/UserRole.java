@@ -2,8 +2,6 @@ package ofju.usuarios.constant;
 
 import java.util.Set;
 
-
-
 public final class UserRole {
 
     public static final String ANALISTA = "ANALISTA";

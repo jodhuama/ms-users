@@ -1,0 +1,1047 @@
+openapi: 3.1.0
+info:
+  title: API BS Users V1
+  version: 1.0.0
+  summary: Mantenimiento de usuarios, sus ausencias y sus permisos por rol.
+  description: Permite registrar, consultar y actualizar los usuarios del MVP 1, con su equipo, su rol, sus ausencias y sus permisos.
+  contact:
+    name: Equipo Oficios Judiciales
+x-bcp-api-id: users
+x-bcp-api-type: BS
+externalDocs:
+  description: Más información.
+  url: ./docs/README.md
+servers:
+- url: /
+tags:
+- name: BQ - Session
+  description: Usuario de la sesión actual.
+- name: CR - User
+  description: Mantenimiento de usuarios y consulta del usuario de la sesión.
+- name: BQ - Absence
+  description: Ausencias temporales del usuario.
+paths:
+  /users/register:
+    post:
+      tags:
+      - CR - User
+      operationId: registerUser
+      summary: Registrar un usuario.
+      description: Registra un usuario del MVP 1 con su matrícula, equipo y especialidad. Si la matrícula ya existe, responde 409.
+      x-meta:
+        estado: propuesta
+        motivo: Pedido de negocio (validación MVP 1, 24/11). No está en el DCOM.
+        casosDeUso:
+        - MAE-01
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/RegisterUserRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/201RegisterUserResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '409':
+          $ref: '#/components/responses/409ConflictResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+  /users/retrieve:
+    get:
+      tags:
+      - CR - User
+      operationId: listUsers
+      summary: Listar usuarios y destinos de derivación.
+      description: Lista usuarios con su carga actual y sus ausencias. Sirve también como destino de derivación.
+      x-meta:
+        estado: propuesta
+        motivo: Pedido de negocio. Puede cubrir el detalle del usuario con un filtro.
+        casosDeUso:
+        - ASG-01
+        - ASG-05
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      - $ref: '#/components/parameters/RoleQuery'
+      - $ref: '#/components/parameters/TeamQuery'
+      - $ref: '#/components/parameters/SearchQuery'
+      - $ref: '#/components/parameters/ActiveIndicatorQuery'
+      - $ref: '#/components/parameters/ForDerivationIndicatorQuery'
+      - $ref: '#/components/parameters/LimitQuery'
+      - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          $ref: '#/components/responses/200ListUsersResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+  /users/{userId}/retrieve:
+    get:
+      tags:
+      - CR - User
+      operationId: getUser
+      summary: Obtener un usuario.
+      description: Devuelve el detalle del usuario para editarlo.
+      x-meta:
+        estado: propuesta
+        motivo: Detalle para editar en la pantalla de usuarios. El listado puede cubrirlo con un filtro.
+        casosDeUso:
+        - MAE-01
+        porConfirmar: Mantener o eliminar este endpoint.
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/200GetUserResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+  /users/{userId}/update:
+    patch:
+      tags:
+      - CR - User
+      operationId: updateUser
+      summary: Actualizar un usuario o inactivarlo.
+      description: |
+        Edita datos, firma, rol y estado. No se puede inactivar a un usuario con casos en atención:
+        la respuesta es 409 y lista los casos abiertos.
+      x-meta:
+        estado: propuesta
+        motivo: Pedido de negocio (validación MVP 1, 24/11).
+        casosDeUso:
+        - MAE-01
+        - MAE-02
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        $ref: '#/components/requestBodies/UpdateUserRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/200UpdateUserResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '409':
+          $ref: '#/components/responses/409ConflictResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+  /users/{userId}/absences/register:
+    post:
+      tags:
+      - BQ - Absence
+      operationId: registerUserAbsence
+      summary: Registrar una ausencia del usuario.
+      description: Registra una ausencia temporal (vacaciones o descanso médico). Durante el rango, el usuario conserva su acceso pero no recibe asignaciones ni derivaciones. Si el rango se cruza con una ausencia vigente, responde 409.
+      x-meta:
+        estado: propuesta
+        motivo: Regla de la historia HU-ADM-05 y del caso de uso USU-05. El modelo TBL-15 no permite borrar ausencias ni solapar rangos.
+        casosDeUso:
+        - USU-05
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        $ref: '#/components/requestBodies/RegisterUserAbsenceRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/201RegisterUserAbsenceResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '409':
+          $ref: '#/components/responses/409ConflictResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+  /users/{userId}/absences/retrieve:
+    get:
+      tags:
+      - BQ - Absence
+      operationId: listUserAbsences
+      summary: Listar las ausencias de un usuario.
+      description: Devuelve las ausencias registradas del usuario, incluidas las anuladas (activeIndicator en false).
+      x-meta:
+        estado: propuesta
+        motivo: Regla de la historia HU-ADM-05 y del caso de uso USU-05.
+        casosDeUso:
+        - USU-05
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/200ListUserAbsencesResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+  /users/{userId}/absences/{absenceId}/control:
+    post:
+      tags:
+      - BQ - Absence
+      operationId: controlUserAbsence
+      summary: Anular una ausencia del usuario.
+      description: Anula la ausencia (controlAction CANCEL) sin borrarla. Queda registrado quién la anuló y cuándo. Si ya estaba anulada, responde 409.
+      x-meta:
+        estado: propuesta
+        motivo: El modelo TBL-15 anula las ausencias y no las borra. Se usa control, término de acción BIAN, como en processing-order.
+        casosDeUso:
+        - USU-05
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      - $ref: '#/components/parameters/UserIdPath'
+      - $ref: '#/components/parameters/AbsenceIdPath'
+      requestBody:
+        $ref: '#/components/requestBodies/ControlUserAbsenceRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/200ControlUserAbsenceResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '409':
+          $ref: '#/components/responses/409ConflictResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+  /users/me/retrieve:
+    get:
+      tags:
+      - BQ - Session
+      operationId: getCurrentUser
+      summary: Obtener el usuario actual con sus permisos y módulos.
+      description: Devuelve el usuario de la sesión con sus permisos y módulos.
+      x-meta:
+        estado: propuesta
+        motivo: Sin esta operación no se aplican los permisos por rol que validó negocio.
+        casosDeUso:
+        - MAE-03
+        - TRV-02
+      parameters:
+      - $ref: '#/components/parameters/AuthorizationHeader'
+      - $ref: '#/components/parameters/RequestIdHeader'
+      - $ref: '#/components/parameters/RequestDateHeader'
+      - $ref: '#/components/parameters/AppCodeHeader'
+      - $ref: '#/components/parameters/CallerNameHeader'
+      - $ref: '#/components/parameters/OcpApimSubscriptionKeyHeader'
+      responses:
+        '200':
+          $ref: '#/components/responses/200GetCurrentUserResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequestResponse'
+        '401':
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/404NotFoundResponse'
+        '429':
+          $ref: '#/components/responses/429TooManyRequestsResponse'
+        '500':
+          $ref: '#/components/responses/500InternalServerErrorResponse'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeoutResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token de autorización.
+  parameters:
+    AuthorizationHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Token de autorización.
+      schema:
+        $ref: '#/components/schemas/Authorization'
+    RequestIdHeader:
+      name: Request-ID
+      in: header
+      required: true
+      description: Identificador único de la petición.
+      schema:
+        $ref: '#/components/schemas/RequestId'
+    RequestDateHeader:
+      name: request-date
+      in: header
+      required: true
+      description: Fecha y hora de la petición.
+      schema:
+        $ref: '#/components/schemas/RequestDate'
+    AppCodeHeader:
+      name: app-code
+      in: header
+      required: true
+      description: Código de la aplicación que invoca el servicio.
+      schema:
+        $ref: '#/components/schemas/AppCode'
+    CallerNameHeader:
+      name: caller-name
+      in: header
+      required: true
+      description: Nombre de la API que invoca el servicio.
+      schema:
+        $ref: '#/components/schemas/CallerName'
+    OcpApimSubscriptionKeyHeader:
+      name: Ocp-Apim-Subscription-Key
+      in: header
+      required: true
+      description: Clave de suscripción de la API.
+      schema:
+        $ref: '#/components/schemas/SubscriptionKey'
+    UserIdPath:
+      name: userId
+      in: path
+      required: true
+      description: Matrícula del usuario.
+      schema:
+        $ref: '#/components/schemas/UserId'
+    AbsenceIdPath:
+      name: absenceId
+      in: path
+      required: true
+      description: Identificador de la ausencia.
+      schema:
+        $ref: '#/components/schemas/AbsenceId'
+    RoleQuery:
+      name: role
+      in: query
+      required: false
+      description: Rol del usuario.
+      schema:
+        $ref: '#/components/schemas/Role'
+    TeamQuery:
+      name: team
+      in: query
+      required: false
+      description: Equipo del usuario.
+      schema:
+        $ref: '#/components/schemas/Team'
+    SearchQuery:
+      name: search
+      in: query
+      required: false
+      description: Busca por matrícula o nombre.
+      schema:
+        $ref: '#/components/schemas/Search'
+    ActiveIndicatorQuery:
+      name: activeIndicator
+      in: query
+      required: false
+      description: Indica si el usuario está activo. Si no se envía, el listado devuelve solo los usuarios activos.
+      schema:
+        $ref: '#/components/schemas/ActiveIndicator'
+    ForDerivationIndicatorQuery:
+      name: forDerivationIndicator
+      in: query
+      required: false
+      description: Solo usuarios que pueden recibir casos, sin ausencia vigente.
+      schema:
+        $ref: '#/components/schemas/ForDerivationIndicator'
+    LimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Limit'
+    OffsetQuery:
+      name: offset
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Offset'
+  requestBodies:
+    RegisterUserRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RegisterUserInput'
+          example:
+            userId: A12345
+            fullName: Nombre Apellido
+            email: nombre.apellido@ejemplo.com
+            role: ANALISTA
+            team: Equipo Legal
+            specialty: Oficios judiciales
+    UpdateUserRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UpdateUserInput'
+    RegisterUserAbsenceRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RegisterAbsenceInput'
+          example:
+            from: '2026-12-21'
+            to: '2026-12-28'
+            reason: Vacaciones
+    ControlUserAbsenceRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AbsenceControlInput'
+          example:
+            controlAction: CANCEL
+  responses:
+    201RegisterUserResponse:
+      description: Usuario registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UserView'
+    200ListUsersResponse:
+      description: Página de usuarios.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UserPage'
+    200GetUserResponse:
+      description: Detalle del usuario.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UserView'
+    200UpdateUserResponse:
+      description: Usuario actualizado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UserView'
+    201RegisterUserAbsenceResponse:
+      description: Ausencia registrada.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AbsenceView'
+    200ListUserAbsencesResponse:
+      description: Ausencias del usuario.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AbsenceList'
+    200ControlUserAbsenceResponse:
+      description: Ausencia anulada.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AbsenceView'
+    200GetCurrentUserResponse:
+      description: Usuario de la sesión.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CurrentUserView'
+    400BadRequestResponse:
+      description: Datos inválidos. Descripción con los campos afectados.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiException'
+          examples:
+            400BadRequestExample:
+              $ref: '#/components/examples/400BadRequestExample'
+    401UnauthorizedResponse:
+      description: Token ausente o inválido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiException'
+          examples:
+            401UnauthorizedExample:
+              $ref: '#/components/examples/401UnauthorizedExample'
+    404NotFoundResponse:
+      description: No existe el recurso.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiException'
+          examples:
+            404NotFoundExample:
+              $ref: '#/components/examples/404NotFoundExample'
+    409ConflictResponse:
+      description: El estado actual no permite la operación.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiException'
+          examples:
+            409ConflictExample:
+              $ref: '#/components/examples/409ConflictExample'
+    429TooManyRequestsResponse:
+      description: Se superó el límite de peticiones permitido. Reintentar más tarde.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiException'
+          examples:
+            429TooManyRequestsExample:
+              $ref: '#/components/examples/429TooManyRequestsExample'
+    500InternalServerErrorResponse:
+      description: Error interno del servicio.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiException'
+          examples:
+            500InternalServerErrorExample:
+              $ref: '#/components/examples/500InternalServerErrorExample'
+    504GatewayTimeoutResponse:
+      description: El servicio no respondió dentro del tiempo límite.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiException'
+          examples:
+            504GatewayTimeoutExample:
+              $ref: '#/components/examples/504GatewayTimeoutExample'
+  examples:
+    400BadRequestExample:
+      summary: OJ0400
+      description: Datos de la petición inválidos.
+      value:
+        code: OJ0400
+        errorType: BAD_REQUEST
+        description: Datos de la petición inválidos.
+    401UnauthorizedExample:
+      summary: OJ0401
+      description: Token ausente o inválido.
+      value:
+        code: OJ0401
+        errorType: UNAUTHORIZED
+        description: Token ausente o inválido.
+    404NotFoundExample:
+      summary: OJ0404
+      description: No existe el recurso solicitado.
+      value:
+        code: OJ0404
+        errorType: NOT_FOUND
+        description: No existe el recurso solicitado.
+    409ConflictExample:
+      summary: OJ0409
+      description: El estado actual no permite la operación.
+      value:
+        code: OJ0409
+        errorType: CONFLICT
+        description: El estado actual no permite la operación.
+    429TooManyRequestsExample:
+      summary: OJ0429
+      description: Se superó el límite de peticiones permitido.
+      value:
+        code: OJ0429
+        errorType: TOO_MANY_REQUESTS
+        description: Se superó el límite de peticiones permitido.
+    500InternalServerErrorExample:
+      summary: OJ0500
+      description: Error interno del servicio.
+      value:
+        code: OJ0500
+        errorType: INTERNAL_SERVER_ERROR
+        description: Error interno del servicio.
+    504GatewayTimeoutExample:
+      summary: OJ0504
+      description: El servicio no respondió dentro del tiempo límite.
+      value:
+        code: OJ0504
+        errorType: GATEWAY_TIMEOUT
+        description: El servicio no respondió dentro del tiempo límite.
+  schemas:
+    ApiException:
+      type: object
+      required:
+      - code
+      - description
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        errorType:
+          $ref: '#/components/schemas/ErrorType'
+        description:
+          $ref: '#/components/schemas/ErrorDescription'
+        exceptionDetails:
+          type: array
+          minItems: 0
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ExceptionDetail'
+    ExceptionDetail:
+      type: object
+      required:
+      - code
+      - description
+      properties:
+        code:
+          $ref: '#/components/schemas/ExceptionDetailCode'
+        description:
+          $ref: '#/components/schemas/ExceptionDetailDescription'
+        path:
+          $ref: '#/components/schemas/ExceptionDetailPath'
+        url:
+          $ref: '#/components/schemas/ExceptionDetailUrl'
+    ErrorType:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^[A-Z_]+$
+      example: BAD_REQUEST
+    UserId:
+      type: string
+      minLength: 1
+      maxLength: 20
+      pattern: ^\S(.*\S)?$
+      example: A12345
+    FullName:
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: ^\S(.*\S)?$
+      example: Nombre Apellido
+    Email:
+      type: string
+      format: email
+      minLength: 5
+      maxLength: 320
+      example: nombre.apellido@ejemplo.com
+    Team:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^\S(.*\S)?$
+      example: Equipo Legal
+    Specialty:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^\S(.*\S)?$
+      example: Oficios judiciales
+    SignatureRef:
+      type: string
+      description: Referencia a la firma digital del usuario.
+      minLength: 1
+      maxLength: 200
+      pattern: ^\S(.*\S)?$
+      example: firma-a12345
+    Role:
+      type: string
+      description: Rol del usuario en el MVP 1.
+      enum:
+      - ANALISTA
+      - SUPERVISOR
+      - ASISTENTE
+      - CONTROLLER
+      - ADMINISTRADOR
+      example: ANALISTA
+    ActiveIndicator:
+      type: boolean
+      description: Indica si el usuario está activo.
+      default: true
+      example: true
+    ForDerivationIndicator:
+      type: boolean
+      description: Indica si el usuario puede recibir casos derivados.
+      default: false
+      example: false
+    Search:
+      type: string
+      description: Texto a buscar en la matrícula o el nombre del usuario.
+      minLength: 1
+      maxLength: 100
+      pattern: ^\S(.*\S)?$
+      example: Nombre
+    Limit:
+      type: integer
+      minimum: 1
+      maximum: 50
+      default: 20
+      example: 20
+    Offset:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      default: 0
+      example: 0
+    TotalItems:
+      type: integer
+      minimum: 0
+      maximum: 99999999999999
+      example: 1
+    AbsenceFrom:
+      type: string
+      format: date
+      example: '2026-12-21'
+    AbsenceTo:
+      type: string
+      format: date
+      example: '2026-12-28'
+    Reason:
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: ^\S(.*\S)?$
+      example: Vacaciones
+    Absence:
+      type: object
+      description: Ausencia del usuario. La fecha de fin no puede ser anterior a la de inicio.
+      required:
+      - from
+      - to
+      properties:
+        from:
+          $ref: '#/components/schemas/AbsenceFrom'
+        to:
+          $ref: '#/components/schemas/AbsenceTo'
+        reason:
+          $ref: '#/components/schemas/Reason'
+    AbsenceId:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+      description: Identificador de la ausencia.
+      example: 1
+    AbsenceList:
+      type: array
+      minItems: 0
+      maxItems: 100
+      items:
+        $ref: '#/components/schemas/AbsenceView'
+    AbsenceControlInput:
+      type: object
+      required:
+      - controlAction
+      properties:
+        controlAction:
+          type: string
+          enum:
+          - CANCEL
+          description: Acción sobre la ausencia. CANCEL la anula sin borrarla.
+          example: CANCEL
+    RegisterAbsenceInput:
+      type: object
+      description: Datos de una ausencia nueva. La fecha de fin no puede ser anterior a la de inicio, ni cruzarse con una ausencia vigente.
+      required:
+      - from
+      - to
+      properties:
+        from:
+          $ref: '#/components/schemas/AbsenceFrom'
+        to:
+          $ref: '#/components/schemas/AbsenceTo'
+        reason:
+          $ref: '#/components/schemas/Reason'
+    AbsenceView:
+      type: object
+      required:
+      - absenceId
+      - from
+      - to
+      - activeIndicator
+      properties:
+        absenceId:
+          $ref: '#/components/schemas/AbsenceId'
+        from:
+          $ref: '#/components/schemas/AbsenceFrom'
+        to:
+          $ref: '#/components/schemas/AbsenceTo'
+        reason:
+          $ref: '#/components/schemas/Reason'
+        activeIndicator:
+          $ref: '#/components/schemas/ActiveIndicator'
+    RegisterUserInput:
+      type: object
+      required:
+      - userId
+      - fullName
+      - email
+      - role
+      - team
+      properties:
+        userId:
+          $ref: '#/components/schemas/UserId'
+        fullName:
+          $ref: '#/components/schemas/FullName'
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/Role'
+        team:
+          $ref: '#/components/schemas/Team'
+        specialty:
+          $ref: '#/components/schemas/Specialty'
+        signatureRef:
+          $ref: '#/components/schemas/SignatureRef'
+        absences:
+          type: array
+          minItems: 0
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Absence'
+    UpdateUserInput:
+      type: object
+      description: Todos los campos son opcionales. Cambiar activeIndicator a false aplica la validación de casos abiertos. Las ausencias se gestionan con sus propias operaciones.
+      properties:
+        fullName:
+          $ref: '#/components/schemas/FullName'
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/Role'
+        team:
+          $ref: '#/components/schemas/Team'
+        specialty:
+          $ref: '#/components/schemas/Specialty'
+        signatureRef:
+          $ref: '#/components/schemas/SignatureRef'
+        activeIndicator:
+          $ref: '#/components/schemas/ActiveIndicator'
+    CurrentLoad:
+      type: integer
+      minimum: 0
+      description: Número de casos abiertos asignados.
+      example: 3
+    UserView:
+      type: object
+      properties:
+        userId:
+          $ref: '#/components/schemas/UserId'
+        fullName:
+          $ref: '#/components/schemas/FullName'
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/Role'
+        team:
+          $ref: '#/components/schemas/Team'
+        specialty:
+          $ref: '#/components/schemas/Specialty'
+        signatureRef:
+          $ref: '#/components/schemas/SignatureRef'
+        activeIndicator:
+          $ref: '#/components/schemas/ActiveIndicator'
+        currentLoad:
+          $ref: '#/components/schemas/CurrentLoad'
+        absences:
+          type: array
+          minItems: 0
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Absence'
+    Permission:
+      type: string
+      description: Permiso efectivo del usuario según su rol.
+      example: CONSULTAR_ORDENES
+    Module:
+      type: string
+      description: Módulo visible para el usuario.
+      example: ORDENES_JUDICIALES
+    CurrentUserView:
+      type: object
+      allOf:
+      - $ref: '#/components/schemas/UserView'
+      - type: object
+        properties:
+          permissions:
+            type: array
+            minItems: 0
+            maxItems: 100
+            items:
+              $ref: '#/components/schemas/Permission'
+          modules:
+            type: array
+            minItems: 0
+            maxItems: 100
+            items:
+              $ref: '#/components/schemas/Module'
+    PageResponse:
+      type: object
+      required:
+      - pagination
+      properties:
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    Pagination:
+      type: object
+      required:
+      - limit
+      - offset
+      - totalItems
+      properties:
+        limit:
+          $ref: '#/components/schemas/Limit'
+        offset:
+          $ref: '#/components/schemas/Offset'
+        totalItems:
+          $ref: '#/components/schemas/TotalItems'
+    UserPage:
+      type: object
+      allOf:
+      - $ref: '#/components/schemas/PageResponse'
+      - type: object
+        properties:
+          data:
+            type: array
+            minItems: 0
+            maxItems: 50
+            items:
+              $ref: '#/components/schemas/UserView'
+    ErrorCode:
+      type: string
+      minLength: 6
+      maxLength: 6
+      pattern: ^OJ[0-9]{4}$
+      example: OJ0400
+    ErrorDescription:
+      type: string
+      minLength: 1
+      maxLength: 500
+      pattern: ^(?!\s+$)[\s\S]*$
+      example: Datos de la petición inválidos.
+    ExceptionDetailCode:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^[A-Z_]+$
+      example: CAMPO_REQUERIDO
+    ExceptionDetailDescription:
+      type: string
+      minLength: 1
+      maxLength: 500
+      pattern: ^(?!\s+$)[\s\S]*$
+      example: El campo documentNumber es obligatorio.
+    ExceptionDetailPath:
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: ^(?!\s+$)[\s\S]*$
+      example: documentNumber
+    ExceptionDetailUrl:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      pattern: ^(?!\s+$)[\s\S]*$
+      example: /errores/OJ0400
+    Authorization:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      pattern: ^(?!\s+$)[\s\S]+$
+      example: Bearer {token}
+    RequestId:
+      type: string
+      format: uuid
+      example: 3f2504e0-4f89-41d3-9a0c-0305e82c3301
+    RequestDate:
+      type: string
+      format: date-time
+      example: '2026-12-01T08:30:00Z'
+    AppCode:
+      type: string
+      minLength: 1
+      maxLength: 50
+      pattern: ^(?!\s+$)[\s\S]+$
+      example: APP-OJ
+    CallerName:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^(?!\s+$)[\s\S]+$
+      example: api-oficios-judiciales
+    SubscriptionKey:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^(?!\s+$)[\s\S]+$
+      example: clave-de-suscripcion

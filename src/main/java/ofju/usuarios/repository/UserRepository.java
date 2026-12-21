@@ -12,27 +12,35 @@ import java.util.List;
 @ApplicationScoped
 public class UserRepository implements PanacheRepositoryBase<User, String> {
 
+    public record Filter(String role, String team, String search, boolean active, boolean forDerivation) {
+    }
 
-
-    public PanacheQuery<User> search(String role, String team, boolean active, boolean forDerivation, LocalDate today) {
-        StringBuilder q = new StringBuilder("active = ?1");
+    public PanacheQuery<User> findUsersMatching(Filter f, LocalDate today) {
+        StringBuilder q = new StringBuilder("from User u where u.activeIndicator = ?1");
         List<Object> params = new ArrayList<>();
-        params.add(active);
-        if (role != null) {
-            params.add(role);
-            q.append(" and role = ?").append(params.size());
+        params.add(f.active());
+        if (f.role() != null) {
+            params.add(f.role());
+            q.append(" and u.role = ?").append(params.size());
         }
-        if (team != null) {
-            params.add(team);
-            q.append(" and lower(team) = lower(?").append(params.size()).append(")");
+        if (f.team() != null) {
+            params.add(f.team());
+            q.append(" and lower(u.team) = lower(?").append(params.size()).append(")");
         }
-        if (forDerivation) {
+        if (f.search() != null) {
+            params.add("%" + f.search().toLowerCase() + "%");
+            int idx = params.size();
+            q.append(" and (lower(u.userId) like ?").append(idx)
+                    .append(" or lower(u.fullName) like ?").append(idx).append(")");
+        }
+        if (f.forDerivation()) {
             params.add(today);
             int idx = params.size();
-            q.append(" and not exists (select a.id from UserAbsence a where a.userId = userId"
+            q.append(" and not exists (select a.id from UserAbsence a where a.userId = u.userId"
+                    + " and a.activeIndicator = true"
                     + " and a.dateFrom <= ?").append(idx).append(" and a.dateTo >= ?").append(idx).append(")");
         }
-        q.append(" order by userId");
+        q.append(" order by u.userId");
         return find(q.toString(), params.toArray());
     }
 }
