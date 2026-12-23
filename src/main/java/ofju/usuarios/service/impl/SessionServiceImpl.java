@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import ofju.usuarios.client.OpenCasesGateway;
+import ofju.usuarios.constant.RoleAccess;
 import ofju.usuarios.dto.UserDtos.CurrentUserView;
 import ofju.usuarios.entity.User;
 import ofju.usuarios.entity.UserAbsence;
@@ -32,8 +33,9 @@ public class SessionServiceImpl implements SessionService {
     public CurrentUserView getCurrentUser(String userId) {
         User u = users.findByIdOptional(userId)
                 .orElseThrow(() -> ApiException.notFound("No existe el usuario de la sesión."));
-        int load = openCases.openCasesOf(userId).size();
-        return mapper.toCurrentView(u, load, findActiveAbsences(userId), List.of(), List.of());
+        int load = openCases.workloadOf(userId);
+        RoleAccess access = RoleAccess.of(u.role);
+        return mapper.toCurrentView(u, load, findActiveAbsences(userId), access.permissions(), access.modules());
     }
 
     private List<UserAbsence> findActiveAbsences(String userId) {

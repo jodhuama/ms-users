@@ -63,6 +63,7 @@ Las credenciales y la URL de la base van en `.env` (no se versiona). Las claves 
 - `DB_URL`
 - `DB_USER`
 - `DB_PASSWORD`
+- `PROCESSING_ORDER_URL`: dirección de ms-processing-order, de donde se obtienen los casos abiertos de cada usuario. En local: `http://localhost:8080/business-processing-order`
 
 Puerto HTTP: `8082`. Esquema de base: `oj`.
 
@@ -88,7 +89,7 @@ Las pruebas son unitarias con Mockito y Bean Validation (no levantan la base). C
 
 ## Pendientes
 
-- **Casos abiertos:** `OpenCasesClient` es provisional y siempre devuelve lista vacía, porque el endpoint del módulo de órdenes aún no está definido.
+- **Casos abiertos:** `OpenCasesClient` los consulta en ms-processing-order (`GET /processing-orders/retrieve`). Se cuentan los estados distintos de `DESESTIMADO` y `FINALIZADO`. Si ese servicio no responde, `currentLoad` se informa en 0 y la inactivación de un usuario se rechaza con 504.
 - **Permisos y módulos** de la sesión: se devuelven listas vacías hasta definir el modelo.
 - **Dependencias sin uso:** `msal4j` y `azure-identity` están en el pom pero no se usan en el código.
 - **Anulación de ausencias:** en el MVP 1 solo se permite `CANCEL`.

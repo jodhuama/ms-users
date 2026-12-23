@@ -47,7 +47,7 @@ mvn quarkus:dev        # desarrollo (puerto 8082)
 
 ## Estado conocido
 
-- `OpenCasesClient` es provisional y devuelve lista vacía.
+- `OpenCasesClient` consulta a ms-processing-order (`PROCESSING_ORDER_URL`). Son casos abiertos todos los que no están en `DESESTIMADO` ni `FINALIZADO`. Si el servicio no responde, `currentLoad` se informa en 0 con un aviso en el registro y la inactivación de un usuario se rechaza con 504.
 - Permisos y módulos de la sesión están vacíos hasta definir el modelo.
 - `msal4j` y `azure-identity` están en el pom sin uso.
 - `quarkus.hibernate-orm.schema-management.strategy=update` modifica tablas compartidas al arrancar. Cambiar a `none` antes de usar una base compartida.

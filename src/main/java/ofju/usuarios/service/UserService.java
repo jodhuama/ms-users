@@ -1,14 +1,17 @@
 package ofju.usuarios.service;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import ofju.usuarios.dto.UserDtos.RegisterUserInput;
 import ofju.usuarios.dto.UserDtos.UpdateUserInput;
 import ofju.usuarios.dto.UserDtos.UserPage;
 import ofju.usuarios.dto.UserDtos.UserView;
 
+import static ofju.usuarios.validation.UserRules.MSG_BODY;
+
 public interface UserService {
-    UserView registerUser(@Valid RegisterUserInput input);
+    UserView registerUser(@NotNull(message = MSG_BODY) @Valid RegisterUserInput input);
     UserPage listUsers(@Valid UserListCriteria criteria);
     UserView getUser(String userId);
-    UserView updateUser(String userId, @Valid UpdateUserInput input);
+    UserView updateUser(String userId, @NotNull(message = MSG_BODY) @Valid UpdateUserInput input);
 }

@@ -63,6 +63,7 @@ public class ApiException extends RuntimeException {
             case 404 -> new String[]{"OJ0404", "NOT_FOUND"};
             case 409 -> new String[]{"OJ0409", "CONFLICT"};
             case 429 -> new String[]{"OJ0429", "TOO_MANY_REQUESTS"};
+            case 504 -> new String[]{"OJ0504", "GATEWAY_TIMEOUT"};
             default -> new String[]{"OJ0500", "INTERNAL_SERVER_ERROR"};
         };
     }

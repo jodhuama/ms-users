@@ -10,6 +10,7 @@ public final class UserRules {
 
     public static final String SEARCH = "^(?!\\s*$)[\\s\\S]{1,100}$";
 
+    public static final String MSG_BODY = "Los datos de la solicitud son obligatorios.";
     public static final String MSG_USER_ID = "La matrícula es obligatoria (máximo 20 caracteres).";
     public static final String MSG_FULL_NAME = "El nombre completo es obligatorio (máximo 200 caracteres).";
     public static final String MSG_EMAIL = "El correo no tiene un formato válido.";

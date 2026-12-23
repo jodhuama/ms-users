@@ -27,6 +27,7 @@ import ofju.usuarios.util.Texts;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class UserServiceImpl implements UserService {
@@ -65,7 +66,7 @@ public class UserServiceImpl implements UserService {
                 userAbsences.registerUserAbsence(userId, new RegisterAbsenceInput(a.from(), a.to(), a.reason()));
             }
         }
-        return toUserViewWithWorkload(u);
+        return toUserView(u, 0);
     }
 
     @Override
@@ -75,8 +76,9 @@ public class UserServiceImpl implements UserService {
                 new UserRepository.Filter(c.role(), c.team(), c.search(), c.active(), c.forDerivation()),
                 LocalDate.now());
         long total = query.count();
+        Map<String, Integer> workload = openCases.workloadByUser();
         List<UserView> data = query.range(c.offset(), c.offset() + c.limit() - 1).list().stream()
-                .map(this::toUserViewWithWorkload)
+                .map(u -> toUserView(u, workload.getOrDefault(u.userId, 0)))
                 .toList();
         return new UserPage(new Pagination(c.limit(), c.offset(), total), data);
     }
@@ -142,7 +144,10 @@ public class UserServiceImpl implements UserService {
     }
 
     private UserView toUserViewWithWorkload(User u) {
-        int load = openCases.openCasesOf(u.userId).size();
+        return toUserView(u, openCases.workloadOf(u.userId));
+    }
+
+    private UserView toUserView(User u, int load) {
         return mapper.toView(u, load, findActiveAbsences(u.userId));
     }
 }
