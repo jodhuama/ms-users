@@ -293,7 +293,7 @@ paths:
           $ref: '#/components/responses/500InternalServerErrorResponse'
         '504':
           $ref: '#/components/responses/504GatewayTimeoutResponse'
-  /users/me/retrieve:
+  /users/sessions/retrieve:
     get:
       tags:
       - BQ - Session
@@ -716,13 +716,15 @@ components:
       example: firma-a12345
     Role:
       type: string
-      description: Rol del usuario en el MVP 1.
+      description: Rol del usuario en el aplicativo.
       enum:
-      - ANALISTA
+      - GERENCIA
       - SUPERVISOR
-      - ASISTENTE
-      - CONTROLLER
-      - ADMINISTRADOR
+      - CONTROLLER_GESTION
+      - CONTROLLER_OPERATIVO
+      - ANALISTA
+      - AUDITOR
+      - OTROS
       example: ANALISTA
     ActiveIndicator:
       type: boolean

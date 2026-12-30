@@ -28,7 +28,7 @@ Reglas principales:
 | GET | `/users/retrieve` | Listar usuarios | CR - User |
 | GET | `/users/{userId}/retrieve` | Consultar usuario | CR - User |
 | PATCH | `/users/{userId}/update` | Actualizar usuario | CR - User |
-| GET | `/users/me/retrieve` | Usuario de la sesión | BQ - Session |
+| GET | `/users/sessions/retrieve` | Usuario de la sesión | BQ - Session |
 | POST | `/users/{userId}/absences/register` | Registrar ausencia | BQ - Absence |
 | GET | `/users/{userId}/absences/retrieve` | Listar ausencias | BQ - Absence |
 | POST | `/users/{userId}/absences/{absenceId}/control` | Anular ausencia (`controlAction` = `CANCEL`) | BQ - Absence |

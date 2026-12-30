@@ -13,5 +13,5 @@ import static ofju.usuarios.validation.UserRules.MSG_BODY;
 public interface UserAbsenceService {
     AbsenceView registerUserAbsence(String userId, @NotNull(message = MSG_BODY) @Valid RegisterAbsenceInput input);
     List<AbsenceView> listUserAbsences(String userId);
-    AbsenceView controlUserAbsence(String userId, Integer absenceId, @NotNull(message = MSG_BODY) @Valid AbsenceControlInput input);
+    AbsenceView cancelUserAbsence(String userId, Integer absenceId, @NotNull(message = MSG_BODY) @Valid AbsenceControlInput input);
 }

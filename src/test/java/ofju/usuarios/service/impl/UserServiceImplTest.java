@@ -10,6 +10,7 @@ import ofju.usuarios.dto.UserDtos.UserView;
 import ofju.usuarios.entity.User;
 import ofju.usuarios.exception.ApiException;
 import ofju.usuarios.mapper.UserMapperImpl;
+import ofju.usuarios.repository.AppRoleRepository;
 import ofju.usuarios.repository.UserAbsenceRepository;
 import ofju.usuarios.repository.UserRepository;
 import ofju.usuarios.service.UserAbsenceService;
@@ -43,11 +44,13 @@ class UserServiceImplTest {
         users = mock(UserRepository.class);
         absences = mock(UserAbsenceRepository.class);
         openCases = mock(OpenCasesGateway.class);
-        when(openCases.openCasesOf(anyString())).thenReturn(List.of());
+        when(openCases.findOpenCases(anyString())).thenReturn(List.of());
         service = new UserServiceImpl();
         service.users = users;
         service.absences = absences;
         service.openCases = openCases;
+        service.roles = mock(AppRoleRepository.class);
+        when(service.roles.activeCodes()).thenReturn(List.of("SUPERVISOR", "ANALISTA"));
         service.mapper = new UserMapperImpl();
         service.userAbsences = mock(UserAbsenceService.class);
     }
@@ -66,6 +69,18 @@ class UserServiceImplTest {
     private static RegisterUserInput registration() {
         return new RegisterUserInput("  A12345 ", " Nombre Apellido ", "nombre.apellido@ejemplo.com", "ANALISTA",
                 "Equipo Legal", null, null, null);
+    }
+
+    @Test
+    void rejectsRoleOutsideCatalog() {
+        when(users.findByIdOptional(anyString())).thenReturn(Optional.empty());
+        RegisterUserInput input = new RegisterUserInput("A1", "Nombre", "nombre@ejemplo.com", "ADMINISTRADOR", "Equipo", null, null, null);
+
+        ApiException e = assertThrows(ApiException.class, () -> service.registerUser(input));
+
+        assertEquals(400, e.status());
+        assertEquals("ROL_NO_VALIDO", e.exceptionDetails().get(0).code());
+        assertTrue(e.getMessage().contains("SUPERVISOR, ANALISTA"));
     }
 
     @Test
@@ -94,7 +109,7 @@ class UserServiceImplTest {
     @Test
     void refusesToInactivateUserWithOpenCases() {
         when(users.findByIdOptional(anyString())).thenReturn(Optional.of(activeUser()));
-        when(openCases.openCasesOf(anyString())).thenReturn(List.of(new OpenCase(7L, "OJ-2026-000007")));
+        when(openCases.findOpenCases(anyString())).thenReturn(List.of(new OpenCase(7L, "OJ-2026-000007")));
 
         ApiException e = assertThrows(ApiException.class, () -> service.updateUser("A12345",
                 new UpdateUserInput(null, null, null, null, null, null, false)));
@@ -107,7 +122,7 @@ class UserServiceImplTest {
     void keepsUserActiveWhenOpenCasesCannotBeChecked() {
         User u = activeUser();
         when(users.findByIdOptional(anyString())).thenReturn(Optional.of(u));
-        when(openCases.openCasesOf(anyString())).thenThrow(new ApiException(504, "sin conexión", List.of()));
+        when(openCases.findOpenCases(anyString())).thenThrow(new ApiException(504, "sin conexión", List.of()));
 
         ApiException e = assertThrows(ApiException.class, () -> service.updateUser("A12345",
                 new UpdateUserInput(null, null, null, null, null, null, false)));
@@ -136,7 +151,7 @@ class UserServiceImplTest {
         when(query.count()).thenReturn(1L);
         when(query.range(0, 19)).thenReturn(query);
         when(query.list()).thenReturn(List.of(activeUser()));
-        when(openCases.workloadByUser()).thenReturn(Map.of("A12345", 3));
+        when(openCases.countOpenCasesByUserOrEmpty()).thenReturn(Map.of("A12345", 3));
 
         UserPage page = service.listUsers(new UserListCriteria(null, null, "A123", true, false, 20, 0));
 

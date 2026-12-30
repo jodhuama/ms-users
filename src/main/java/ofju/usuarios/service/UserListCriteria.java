@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import ofju.usuarios.validation.UserRules;
 
 public record UserListCriteria(
-        @Pattern(regexp = UserRules.ROLE, message = UserRules.MSG_ROLE) String role,
+        String role,
         @Size(max = 100, message = "El equipo supera 100 caracteres.") String team,
         @Pattern(regexp = UserRules.SEARCH, message = UserRules.MSG_SEARCH) String search,
         boolean active,

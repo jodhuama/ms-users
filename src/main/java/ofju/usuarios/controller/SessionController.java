@@ -23,6 +23,6 @@ public class SessionController implements BqSessionApi {
         if (id == null) {
             throw ApiException.unauthorized("Falta el usuario de la sesión (cabecera X-User-Id).");
         }
-        return Response.ok(service.getCurrentUser(id)).build();
+        return Response.ok(service.retrieveCurrentUser(id)).build();
     }
 }

@@ -1,115 +1,130 @@
 package ofju.usuarios.client;
 
-import com.sun.net.httpserver.HttpServer;
+import jakarta.ws.rs.ProcessingException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+import ofju.usuarios.client.processingorder.ProcessingOrderItem;
+import ofju.usuarios.client.processingorder.ProcessingOrderPage;
+import ofju.usuarios.client.processingorder.ProcessingOrderPage.Pagination;
+import ofju.usuarios.client.processingorder.ProcessingOrderRestClient;
 import ofju.usuarios.exception.ApiException;
-import org.junit.jupiter.api.AfterEach;
+import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class OpenCasesClientTest {
 
-    private HttpServer server;
+    private static final List<String> OPEN = List.of("BORRADOR", "OBSERVADO", "EN_PROCESO", "EN_ATENCION", "CARTA_ENVIADA");
+
+    private ProcessingOrderRestClient remote;
+    private OpenStatusCatalog catalog;
     private OpenCasesClient client;
-    private Function<String, String> responder;
-    private int status;
 
     @BeforeEach
-    void setUp() throws IOException {
-        status = 200;
-        responder = query -> page("");
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        server.createContext("/base/processing-orders/retrieve", exchange -> {
-            byte[] body = responder.apply(exchange.getRequestURI().getQuery()).getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(status, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-        server.start();
+    void setUp() {
+        remote = mock(ProcessingOrderRestClient.class);
+        catalog = mock(OpenStatusCatalog.class);
+        when(catalog.openStatuses()).thenReturn(OPEN);
         client = new OpenCasesClient();
-        client.mapper = JsonMapper.builder().build();
-        client.baseUrl = Optional.of("http://localhost:" + server.getAddress().getPort() + "/base/");
+        client.processingOrders = remote;
+        client.openStatuses = catalog;
     }
 
-    @AfterEach
-    void tearDown() {
-        server.stop(0);
-    }
-
-    private static String page(String orders) {
-        return "{\"data\":[" + orders + "]}";
-    }
-
-    private static String order(int id, String code, String assigneeId) {
-        return "{\"processingOrderId\":" + id + ",\"code\":" + quoted(code) + ",\"assigneeId\":" + quoted(assigneeId) + "}";
-    }
-
-    private static String quoted(String value) {
-        return value == null ? "null" : "\"" + value + "\"";
+    private static ProcessingOrderPage page(int offset, long totalItems, ProcessingOrderItem... items) {
+        return new ProcessingOrderPage(new Pagination(OpenCasesClient.PAGE_SIZE, offset, totalItems), List.of(items));
     }
 
     @Test
-    void returnsOpenCasesOfUserAndNamesThoseWithoutCode() {
-        responder = query -> {
-            assertTrue(query.contains("assigneeId=A+1&"));
-            return query.contains("status=EN_PROCESO") ? page(order(7, "OJ-2026-000007", "A 1"))
-                    : query.contains("status=OBSERVADO") ? page(order(8, null, "A 1")) : page("");
-        };
+    void findOpenCasesReturnsOnlyTheUsersOpenOrdersAndNamesThoseWithoutCode() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt()))
+                .thenReturn(page(0, 0));
+        when(remote.findOrders(eq("EN_PROCESO"), eq("A1"), anyString(), anyInt(), eq(0)))
+                .thenReturn(page(0, 1, new ProcessingOrderItem(7, "OJ-2026-000007", "A1")));
+        when(remote.findOrders(eq("OBSERVADO"), eq("A1"), anyString(), anyInt(), eq(0)))
+                .thenReturn(page(0, 1, new ProcessingOrderItem(8, null, "A1")));
 
-        assertEquals(List.of(new OpenCase(8, "orden 8"), new OpenCase(7, "OJ-2026-000007")), client.openCasesOf("A 1"));
-        assertEquals(2, client.workloadOf("A 1"));
+        assertEquals(List.of(new OpenCase(8, "orden 8"), new OpenCase(7, "OJ-2026-000007")),
+                client.findOpenCases("A1"));
+        assertEquals(2, client.countOpenCasesOrZero("A1"));
     }
 
     @Test
-    void doesNotAskForClosedStatuses() {
-        assertFalse(OpenCasesClient.OPEN_STATUSES.contains("DESESTIMADO"));
-        assertFalse(OpenCasesClient.OPEN_STATUSES.contains("FINALIZADO"));
+    void requestsOnlyOpenStatusesSortedByReception() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt())).thenReturn(page(0, 0));
+
+        client.findOpenCases("A1");
+
+        for (String status : OPEN) {
+            org.mockito.Mockito.verify(remote).findOrders(eq(status), eq("A1"), eq("receivedAt"), eq(50), eq(0));
+        }
+        org.mockito.Mockito.verify(remote, org.mockito.Mockito.never())
+                .findOrders(eq("DESESTIMADO"), any(), anyString(), anyInt(), anyInt());
     }
 
     @Test
-    void countsEveryPageByUserAndIgnoresUnassigned() {
-        String fullPage = IntStream.range(0, OpenCasesClient.PAGE_SIZE)
-                .mapToObj(i -> order(i, "C" + i, "A1")).collect(Collectors.joining(","));
-        responder = query -> !query.contains("status=EN_PROCESO") ? page("")
-                : query.endsWith("offset=0") ? page(fullPage)
-                : page(order(90, "C90", "A1") + "," + order(91, "C91", "A2") + "," + order(92, "C92", null));
+    void countByUserIgnoresUnassignedOrders() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt())).thenReturn(page(0, 0));
+        when(remote.findOrders(eq("EN_PROCESO"), any(), anyString(), anyInt(), eq(0)))
+                .thenReturn(page(0, 3, new ProcessingOrderItem(90, "C90", "A1"),
+                        new ProcessingOrderItem(91, "C91", "A2"), new ProcessingOrderItem(92, "C92", null)));
 
-        assertEquals(Map.of("A1", OpenCasesClient.PAGE_SIZE + 1, "A2", 1), client.workloadByUser());
+        assertEquals(Map.of("A1", 1, "A2", 1), client.countOpenCasesByUserOrEmpty());
     }
 
     @Test
-    void failureStopsCaseLookupButNotWorkload() {
-        status = 500;
-        assertEquals(504, assertThrows(ApiException.class, () -> client.openCasesOf("A1")).status());
-        assertEquals(0, client.workloadOf("A1"));
-        assertEquals(Map.of(), client.workloadByUser());
+    void incompleteResultIsReportedInsteadOfCountingPartialData() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt())).thenReturn(page(0, 0));
+        when(remote.findOrders(eq("EN_PROCESO"), any(), anyString(), anyInt(), eq(0)))
+                .thenReturn(page(0, 60, new ProcessingOrderItem(90, "C90", "A1")));
+
+        assertEquals(Map.of(), client.countOpenCasesByUserOrEmpty());
     }
 
     @Test
-    void invalidBodyIsReportedAsUnavailable() {
-        responder = query -> "<html>";
-        assertEquals(504, assertThrows(ApiException.class, () -> client.openCasesOf("A1")).status());
+    void remoteErrorFailsTheLookupAndCountsFallBackExplicitly() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt()))
+                .thenThrow(new WebApplicationException(Response.status(500).build()));
+
+        assertEquals(504, assertThrows(ApiException.class, () -> client.findOpenCases("A1")).status());
+        assertEquals(0, client.countOpenCasesOrZero("A1"));
+        assertEquals(Map.of(), client.countOpenCasesByUserOrEmpty());
     }
 
     @Test
-    void missingUrlIsReportedAsUnavailable() {
-        client.baseUrl = Optional.empty();
-        assertEquals(504, assertThrows(ApiException.class, () -> client.openCasesOf("A1")).status());
+    void connectionFailureIsReportedAsUnavailable() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt()))
+                .thenThrow(new ProcessingException("connection refused"));
+
+        assertEquals(504, assertThrows(ApiException.class, () -> client.findOpenCases("A1")).status());
+    }
+
+    @Test
+    void openCircuitIsReportedAsUnavailable() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt()))
+                .thenThrow(new CircuitBreakerOpenException("abierto"));
+
+        ApiException e = assertThrows(ApiException.class, () -> client.findOpenCases("A1"));
+        assertEquals(504, e.status());
+    }
+
+    @Test
+    void pageWithoutPaginationIsReportedAsUnavailable() {
+        when(remote.findOrders(anyString(), any(), anyString(), anyInt(), anyInt()))
+                .thenReturn(new ProcessingOrderPage(null, List.of(new ProcessingOrderItem(1, "OJ-1", "A1"))));
+
+        assertEquals(504, assertThrows(ApiException.class, () -> client.findOpenCases("A1")).status());
     }
 }

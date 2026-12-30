@@ -18,12 +18,14 @@ import ofju.usuarios.entity.User;
 import ofju.usuarios.entity.UserAbsence;
 import ofju.usuarios.exception.ApiException;
 import ofju.usuarios.mapper.UserMapper;
+import ofju.usuarios.repository.AppRoleRepository;
 import ofju.usuarios.repository.UserAbsenceRepository;
 import ofju.usuarios.repository.UserRepository;
 import ofju.usuarios.service.UserAbsenceService;
 import ofju.usuarios.service.UserListCriteria;
 import ofju.usuarios.service.UserService;
 import ofju.usuarios.util.Texts;
+import ofju.usuarios.validation.UserRules;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,6 +38,8 @@ public class UserServiceImpl implements UserService {
     UserRepository users;
     @Inject
     UserAbsenceRepository absences;
+    @Inject
+    AppRoleRepository roles;
     @Inject
     UserAbsenceService userAbsences;
     @Inject
@@ -51,6 +55,7 @@ public class UserServiceImpl implements UserService {
             throw ApiException.conflict("La matrícula ya está registrada.", List.of(new ExceptionDetail(
                     "MATRICULA_DUPLICADA", "Ya existe un usuario con la matrícula " + userId + ".", "userId", null)));
         }
+        ensureValidRole(input.role());
         User u = new User();
         u.userId = userId;
         u.fullName = Texts.trimToNull(input.fullName());
@@ -72,11 +77,14 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserPage listUsers(UserListCriteria c) {
+        if (c.role() != null) {
+            ensureValidRole(c.role());
+        }
         PanacheQuery<User> query = users.findUsersMatching(
                 new UserRepository.Filter(c.role(), c.team(), c.search(), c.active(), c.forDerivation()),
                 LocalDate.now());
         long total = query.count();
-        Map<String, Integer> workload = openCases.workloadByUser();
+        Map<String, Integer> workload = openCases.countOpenCasesByUserOrEmpty();
         List<UserView> data = query.range(c.offset(), c.offset() + c.limit() - 1).list().stream()
                 .map(u -> toUserView(u, workload.getOrDefault(u.userId, 0)))
                 .toList();
@@ -85,14 +93,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserView getUser(String userId) {
-        return toUserViewWithWorkload(find(userId));
+    public UserView retrieveUser(String userId) {
+        return toUserViewWithWorkload(loadUserOrThrow(userId));
     }
 
     @Override
     @Transactional
     public UserView updateUser(String userId, UpdateUserInput input) {
-        User u = find(userId);
+        User u = loadUserOrThrow(userId);
         if (input.fullName() != null) {
             u.fullName = Texts.trimToNull(input.fullName());
         }
@@ -100,6 +108,7 @@ public class UserServiceImpl implements UserService {
             u.email = Texts.trimToNull(input.email());
         }
         if (input.role() != null) {
+            ensureValidRole(input.role());
             u.role = input.role();
         }
         if (input.team() != null) {
@@ -120,13 +129,21 @@ public class UserServiceImpl implements UserService {
         return toUserViewWithWorkload(u);
     }
 
-    private User find(String userId) {
+    private User loadUserOrThrow(String userId) {
         return users.findByIdOptional(userId)
                 .orElseThrow(() -> ApiException.notFound("No existe el usuario."));
     }
 
+    private void ensureValidRole(String role) {
+        List<String> allowed = roles.activeCodes();
+        if (!allowed.contains(role)) {
+            String message = UserRules.MSG_ROLE_NOT_VALID + String.join(", ", allowed) + ".";
+            throw new ApiException(400, message, List.of(new ExceptionDetail("ROL_NO_VALIDO", message, "role", null)));
+        }
+    }
+
     private void ensureNoOpenCases(String userId) {
-        List<OpenCase> open = openCases.openCasesOf(userId);
+        List<OpenCase> open = openCases.findOpenCases(userId);
         if (!open.isEmpty()) {
             throw ApiException.conflict("El usuario tiene casos en atención y no puede inactivarse.",
                     open.stream()
@@ -137,17 +154,17 @@ public class UserServiceImpl implements UserService {
         }
     }
 
-    private List<UserAbsence> findActiveAbsences(String userId) {
+    private List<UserAbsence> retrieveActiveAbsences(String userId) {
         return absences.listByUser(userId).stream()
                 .filter(a -> a.activeIndicator)
                 .toList();
     }
 
     private UserView toUserViewWithWorkload(User u) {
-        return toUserView(u, openCases.workloadOf(u.userId));
+        return toUserView(u, openCases.countOpenCasesOrZero(u.userId));
     }
 
     private UserView toUserView(User u, int load) {
-        return mapper.toView(u, load, findActiveAbsences(u.userId));
+        return mapper.toView(u, load, retrieveActiveAbsences(u.userId));
     }
 }

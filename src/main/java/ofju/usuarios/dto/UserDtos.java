@@ -20,7 +20,6 @@ import static ofju.usuarios.validation.UserRules.MSG_SPECIALTY;
 import static ofju.usuarios.validation.UserRules.MSG_TEAM;
 import static ofju.usuarios.validation.UserRules.MSG_USER_ID;
 import static ofju.usuarios.validation.UserRules.NOT_BLANK;
-import static ofju.usuarios.validation.UserRules.ROLE;
 
 public final class UserDtos {
 
@@ -56,7 +55,7 @@ public final class UserDtos {
             @NotBlank(message = MSG_FULL_NAME) @Size(max = 200, message = MSG_FULL_NAME) String fullName,
             @NotBlank(message = MSG_EMAIL) @Size(max = 320, message = MSG_EMAIL)
             @Pattern(regexp = EMAIL, message = MSG_EMAIL) String email,
-            @NotNull(message = MSG_ROLE) @Pattern(regexp = ROLE, message = MSG_ROLE) String role,
+            @NotBlank(message = MSG_ROLE) String role,
             @NotBlank(message = MSG_TEAM) @Size(max = 100, message = MSG_TEAM) String team,
             @Size(max = 100, message = MSG_SPECIALTY) String specialty,
             @Size(max = 200, message = MSG_SIGNATURE_REF) String signatureRef,
@@ -66,7 +65,7 @@ public final class UserDtos {
     public record UpdateUserInput(
             @Pattern(regexp = NOT_BLANK, message = MSG_FULL_NAME) @Size(max = 200, message = MSG_FULL_NAME) String fullName,
             @Pattern(regexp = EMAIL, message = MSG_EMAIL) @Size(max = 320, message = MSG_EMAIL) String email,
-            @Pattern(regexp = ROLE, message = MSG_ROLE) String role,
+            String role,
             @Pattern(regexp = NOT_BLANK, message = MSG_TEAM) @Size(max = 100, message = MSG_TEAM) String team,
             @Size(max = 100, message = MSG_SPECIALTY) String specialty,
             @Size(max = 200, message = MSG_SIGNATURE_REF) String signatureRef,

@@ -12,6 +12,6 @@ import static ofju.usuarios.validation.UserRules.MSG_BODY;
 public interface UserService {
     UserView registerUser(@NotNull(message = MSG_BODY) @Valid RegisterUserInput input);
     UserPage listUsers(@Valid UserListCriteria criteria);
-    UserView getUser(String userId);
+    UserView retrieveUser(String userId);
     UserView updateUser(String userId, @NotNull(message = MSG_BODY) @Valid UpdateUserInput input);
 }

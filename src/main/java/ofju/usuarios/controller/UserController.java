@@ -34,7 +34,7 @@ public class UserController implements CrUserApi {
 
     @Override
     public Response getUser(UUID requestID, OffsetDateTime requestDate, String appCode, String callerName, String ocpApimSubscriptionKey, String userId, String authorization) {
-        return Response.ok(service.getUser(userId)).build();
+        return Response.ok(service.retrieveUser(userId)).build();
     }
 
     @Override

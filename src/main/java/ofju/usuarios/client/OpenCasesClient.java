@@ -2,26 +2,20 @@ package ofju.usuarios.client;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.ProcessingException;
+import jakarta.ws.rs.WebApplicationException;
+import ofju.usuarios.client.processingorder.ProcessingOrderItem;
+import ofju.usuarios.client.processingorder.ProcessingOrderPage;
+import ofju.usuarios.client.processingorder.ProcessingOrderRestClient;
 import ofju.usuarios.exception.ApiException;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
+import org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.logging.Logger;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
@@ -30,108 +24,102 @@ import java.util.concurrent.Executors;
 @ApplicationScoped
 public class OpenCasesClient implements OpenCasesGateway {
 
-    static final List<String> OPEN_STATUSES =
-            List.of("BORRADOR", "OBSERVADO", "EN_PROCESO", "EN_ATENCION", "CARTA_ENVIADA");
     static final int PAGE_SIZE = 50;
+    static final String SORT_BY_RECEPTION = "receivedAt";
 
     private static final Logger LOG = Logger.getLogger(OpenCasesClient.class);
 
-    @ConfigProperty(name = "ofju.processing-order.url")
-    Optional<String> baseUrl;
+    @Inject
+    @RestClient
+    ProcessingOrderRestClient processingOrders;
 
     @Inject
-    ObjectMapper mapper;
-
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    OpenStatusCatalog openStatuses;
 
     @Override
-    public List<OpenCase> openCasesOf(String userId) {
-        return openOrders("&assigneeId=" + URLEncoder.encode(userId, StandardCharsets.UTF_8)).stream()
+    public List<OpenCase> findOpenCases(String userId) {
+        return findOpenOrders(userId).stream()
                 .map(OpenCasesClient::toOpenCase)
                 .toList();
     }
 
     @Override
-    public int workloadOf(String userId) {
+    public int countOpenCasesOrZero(String userId) {
         try {
-            return openCasesOf(userId).size();
+            return findOpenCases(userId).size();
         } catch (ApiException e) {
-            LOG.warnf("Carga de trabajo no disponible, se informa 0: %s", e.getMessage());
+            LOG.warnf("Conteo de casos abiertos no disponible, se informa 0: %s", e.getMessage());
             return 0;
         }
     }
 
     @Override
-    public Map<String, Integer> workloadByUser() {
-        Map<String, Integer> workload = new HashMap<>();
+    public Map<String, Integer> countOpenCasesByUserOrEmpty() {
         try {
-            openOrders("").forEach(order -> {
-                String assigneeId = order.path("assigneeId").asString(null);
-                if (assigneeId != null) {
-                    workload.merge(assigneeId, 1, Integer::sum);
+            Map<String, Integer> openCasesByUser = new HashMap<>();
+            for (ProcessingOrderItem order : findOpenOrders(null)) {
+                if (order.assigneeId() != null) {
+                    openCasesByUser.merge(order.assigneeId(), 1, Integer::sum);
                 }
-            });
-            return workload;
+            }
+            return openCasesByUser;
         } catch (ApiException e) {
-            LOG.warnf("Carga de trabajo no disponible, se informa 0: %s", e.getMessage());
+            LOG.warnf("Conteo de casos abiertos por usuario no disponible, se informa vacío: %s", e.getMessage());
             return Map.of();
         }
     }
 
-    private List<JsonNode> openOrders(String filter) {
+    private List<ProcessingOrderItem> findOpenOrders(String assigneeId) {
+        List<String> statuses = openStatuses.openStatuses();
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<CompletableFuture<List<JsonNode>>> searches = OPEN_STATUSES.stream()
-                    .map(status -> CompletableFuture.supplyAsync(() -> ordersIn(status, filter), executor))
+            List<CompletableFuture<List<ProcessingOrderItem>>> searches = statuses.stream()
+                    .map(status -> CompletableFuture.supplyAsync(
+                            () -> findOrdersWithStatus(status, assigneeId), executor))
                     .toList();
-            return searches.stream().flatMap(search -> search.join().stream()).toList();
+            return searches.stream()
+                    .flatMap(search -> search.join().stream())
+                    .toList();
         } catch (CompletionException e) {
-            throw e.getCause() instanceof ApiException cause ? cause : e;
+            if (e.getCause() instanceof ApiException cause) {
+                throw cause;
+            }
+            throw e;
         }
     }
 
-    private List<JsonNode> ordersIn(String status, String filter) {
-        List<JsonNode> orders = new ArrayList<>();
-        JsonNode data;
-        do {
-            data = fetch("status=" + status + filter + "&sort=receivedAt&limit=" + PAGE_SIZE + "&offset=" + orders.size());
-            data.forEach(orders::add);
-        } while (data.size() == PAGE_SIZE);
-        return orders;
+    private List<ProcessingOrderItem> findOrdersWithStatus(String status, String assigneeId) {
+        ProcessingOrderPage page = requestPage(status, assigneeId);
+        if (page.data() == null || page.pagination() == null) {
+            throw unavailable("respuesta incompleta");
+        }
+        if (page.pagination().totalItems() > page.data().size()) {
+            throw unavailable("resultado incompleto");
+        }
+        return page.data();
     }
 
-    private JsonNode fetch(String query) {
-        String base = baseUrl.filter(url -> !url.isBlank())
-                .orElseThrow(() -> unavailable("falta configurar ofju.processing-order.url"));
-        URI uri = URI.create(base.replaceAll("/+$", "") + "/processing-orders/retrieve?" + query);
+    private ProcessingOrderPage requestPage(String status, String assigneeId) {
         try {
-            HttpResponse<String> response = http.send(
-                    HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(),
-                    HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                throw unavailable("respondió " + response.statusCode());
-            }
-            JsonNode data = mapper.readTree(response.body()).path("data");
-            if (!data.isArray()) {
-                throw unavailable("respuesta sin datos");
-            }
-            return data;
-        } catch (IOException e) {
-            throw unavailable("sin conexión");
-        } catch (JacksonException e) {
-            throw unavailable("respuesta no válida");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw unavailable("consulta interrumpida");
+            return processingOrders.findOrders(status, assigneeId, SORT_BY_RECEPTION, PAGE_SIZE, 0);
+        } catch (WebApplicationException e) {
+            throw unavailable("respondió " + e.getResponse().getStatus());
+        } catch (ProcessingException e) {
+            LOG.warnf(e, "Processing Order no respondió correctamente para el estado %s", status);
+            throw unavailable("sin conexión o respuesta no válida");
+        } catch (CircuitBreakerOpenException e) {
+            throw unavailable("servicio fuera de servicio temporalmente");
+        } catch (TimeoutException e) {
+            throw unavailable("tiempo de espera agotado");
         }
     }
 
-    private static OpenCase toOpenCase(JsonNode order) {
-        long id = order.path("processingOrderId").asLong();
-        return new OpenCase(id, order.path("code").asString("orden " + id));
+    private static OpenCase toOpenCase(ProcessingOrderItem order) {
+        return new OpenCase(order.processingOrderId(),
+                order.code() != null ? order.code() : "orden " + order.processingOrderId());
     }
 
     private static ApiException unavailable(String cause) {
-        return new ApiException(504, "No se pudieron consultar los casos del usuario en Processing Order: " + cause + ".",
-                List.of());
+        return new ApiException(504,
+                "No se pudieron consultar los casos del usuario en Processing Order: " + cause + ".", List.of());
     }
 }

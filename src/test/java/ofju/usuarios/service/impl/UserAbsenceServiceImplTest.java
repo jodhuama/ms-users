@@ -111,7 +111,7 @@ class UserAbsenceServiceImplTest {
         when(users.findByIdOptional("A12345")).thenReturn(Optional.of(user(true)));
         when(absences.findByIdOptional(7L)).thenReturn(Optional.of(a));
 
-        AbsenceView view = service.controlUserAbsence("A12345", 7, new AbsenceControlInput("CANCEL"));
+        AbsenceView view = service.cancelUserAbsence("A12345", 7, new AbsenceControlInput("CANCEL"));
 
         assertFalse(a.activeIndicator);
         assertFalse(view.activeIndicator());
@@ -124,7 +124,7 @@ class UserAbsenceServiceImplTest {
         when(absences.findByIdOptional(7L)).thenReturn(Optional.of(absence(7L, false)));
 
         ApiException e = assertThrows(ApiException.class, () ->
-                service.controlUserAbsence("A12345", 7, new AbsenceControlInput("CANCEL")));
+                service.cancelUserAbsence("A12345", 7, new AbsenceControlInput("CANCEL")));
 
         assertEquals(409, e.status());
         assertEquals("AUSENCIA_ANULADA", e.exceptionDetails().get(0).code());
@@ -138,7 +138,7 @@ class UserAbsenceServiceImplTest {
         when(absences.findByIdOptional(9L)).thenReturn(Optional.of(otra));
 
         ApiException e = assertThrows(ApiException.class, () ->
-                service.controlUserAbsence("A12345", 9, new AbsenceControlInput("CANCEL")));
+                service.cancelUserAbsence("A12345", 9, new AbsenceControlInput("CANCEL")));
 
         assertEquals(404, e.status());
     }

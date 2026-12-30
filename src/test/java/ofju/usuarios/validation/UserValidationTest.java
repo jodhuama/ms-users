@@ -52,8 +52,8 @@ class UserValidationTest {
     }
 
     @Test
-    void rejectsUnknownRole() {
-        RegisterUserInput in = new RegisterUserInput("A12345", "Nombre", "nombre@ejemplo.com", "INVENTADO",
+    void rejectsBlankRole() {
+        RegisterUserInput in = new RegisterUserInput("A12345", "Nombre", "nombre@ejemplo.com", " ",
                 "Equipo", null, null, null);
 
         assertTrue(violations(in).stream().anyMatch(c -> c.getMessage().equals(UserRules.MSG_ROLE)));

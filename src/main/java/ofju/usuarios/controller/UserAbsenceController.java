@@ -27,6 +27,6 @@ public class UserAbsenceController implements BqAbsenceApi {
 
     @Override
     public Response controlUserAbsence(UUID requestID, OffsetDateTime requestDate, String appCode, String callerName, String ocpApimSubscriptionKey, String userId, Integer absenceId, AbsenceControlInput body, String authorization) {
-        return Response.ok(service.controlUserAbsence(userId, absenceId, body)).build();
+        return Response.ok(service.cancelUserAbsence(userId, absenceId, body)).build();
     }
 }

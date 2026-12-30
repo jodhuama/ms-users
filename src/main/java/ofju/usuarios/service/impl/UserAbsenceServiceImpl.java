@@ -33,15 +33,15 @@ public class UserAbsenceServiceImpl implements UserAbsenceService {
     @Override
     @Transactional
     public AbsenceView registerUserAbsence(String userId, RegisterAbsenceInput input) {
-        User u = find(userId);
-        requireActive(u);
-        return mapper.toAbsenceView(addAbsence(userId, input.from(), input.to(), input.reason()));
+        User u = loadUserOrThrow(userId);
+        ensureUserActive(u);
+        return mapper.toAbsenceView(createAbsence(userId, input.from(), input.to(), input.reason()));
     }
 
     @Override
     @Transactional
     public List<AbsenceView> listUserAbsences(String userId) {
-        find(userId);
+        loadUserOrThrow(userId);
         return absences.listByUser(userId).stream()
                 .map(mapper::toAbsenceView)
                 .toList();
@@ -49,8 +49,8 @@ public class UserAbsenceServiceImpl implements UserAbsenceService {
 
     @Override
     @Transactional
-    public AbsenceView controlUserAbsence(String userId, Integer absenceId, AbsenceControlInput input) {
-        find(userId);
+    public AbsenceView cancelUserAbsence(String userId, Integer absenceId, AbsenceControlInput input) {
+        loadUserOrThrow(userId);
         System.out.println(absenceId.longValue());
         System.out.println(userId);
         UserAbsence a = absences.findByIdOptional(absenceId.longValue())
@@ -64,19 +64,19 @@ public class UserAbsenceServiceImpl implements UserAbsenceService {
         return mapper.toAbsenceView(a);
     }
 
-    private User find(String userId) {
+    private User loadUserOrThrow(String userId) {
         return users.findByIdOptional(userId)
                 .orElseThrow(() -> ApiException.notFound("No existe el usuario."));
     }
 
-    private void requireActive(User u) {
+    private void ensureUserActive(User u) {
         if (!u.activeIndicator) {
             throw ApiException.conflict("El usuario está inactivo y no puede registrar ausencias.", List.of(
                     new ExceptionDetail("USUARIO_INACTIVO", "El usuario " + u.userId + " está inactivo.", "userId", null)));
         }
     }
 
-    private UserAbsence addAbsence(String userId, LocalDate from, LocalDate to, String reason) {
+    private UserAbsence createAbsence(String userId, LocalDate from, LocalDate to, String reason) {
         if (from != null && to != null && from.isAfter(to)) {
             throw ApiException.badRequest(UserRules.MSG_ABSENCE_ORDER);
         }
